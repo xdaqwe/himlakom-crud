@@ -933,7 +933,8 @@ $list_anggaran = getOptions($conn, "SELECT id_anggaran, sumber_dana FROM anggara
                     <input type="text" name="nama_aset" value="<?= htmlspecialchars($edit_data['nama_aset']) ?>" required>
                     <input type="number" name="jumlah" value="<?= htmlspecialchars($edit_data['jumlah']) ?>" min="1" required>
                     <select name="status_aset" required>
-                        <option value="Sedia" selected>Sedia</option>
+                        <option value="Sedia" <?= trim($edit_data['status_aset']) === 'Sedia' ? 'selected' : '' ?>>Sedia</option>
+                        <option value="Tidak Sedia" <?= trim($edit_data['status_aset']) === 'Tidak Sedia' ? 'selected' : '' ?>>Tidak Sedia</option>
                     </select>
                     <select name="id_divisi" required>
                         <?php foreach ($list_divisi as $d): ?>
