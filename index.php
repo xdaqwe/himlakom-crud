@@ -6,6 +6,18 @@ error_reporting(0);
 ini_set('display_errors', 0);
 include 'db.php';
 
+// Master mapping tetap ID Divisi & Nama Divisi
+$MASTER_DIVISI = [
+    'D001' => 'Badan Pengurus Harian',
+    'D002' => 'Badan Pengawas',
+    'D003' => 'Kreatif',
+    'D004' => 'Internal',
+    'D005' => 'Eksternal',
+    'D006' => 'Edukasi',
+    'D007' => 'Riset dan Teknologi',
+    'D008' => 'Talent dan Sport',
+];
+
 // Menentukan tab tabel yang sedang aktif (default: divisi)
 $allowed_tabs = ['divisi', 'pengurus', 'proker', 'anggaran', 'transaksi', 'aset', 'surat'];
 $tab = isset($_GET['tab']) && in_array($_GET['tab'], $allowed_tabs) ? $_GET['tab'] : 'divisi';
@@ -83,24 +95,34 @@ if (isset($_POST['submit'])) {
     $new_id = '';
 
     if ($target === 'divisi') {
-        $new_id = generateNextId($conn, 'divisi', 'id_divisi', 'D', 3);
+        $pilihan = $_POST['pilihan_divisi'];
+        if ($pilihan === 'BARU') {
+            $new_id   = generateNextId($conn, 'divisi', 'id_divisi', 'D', 3);
+            $nama_div = trim($_POST['nama_divisi_baru']);
+        } else {
+            $new_id   = $pilihan;
+            $nama_div = $MASTER_DIVISI[$new_id] ?? '';
+        }
         $result = pg_query_params($conn, "INSERT INTO divisi (id_divisi, nama_divisi) VALUES ($1, $2)", [
-            $new_id, trim($_POST['nama_divisi'])
+            $new_id, $nama_div
         ]);
     } elseif ($target === 'pengurus') {
         $new_id = generateNextId($conn, 'pengurus', 'id_pengurus', 'P', 3);
         $result = pg_query_params($conn, "INSERT INTO pengurus (id_pengurus, nama_pengurus, nim, jabatan, id_divisi) VALUES ($1, $2, $3, $4, $5)", [
             $new_id, trim($_POST['nama_pengurus']), trim($_POST['nim']), trim($_POST['jabatan']), $_POST['id_divisi']
         ]);
-    } elseif ($target === 'proker') {
-        $new_id = generateNextId($conn, 'proker', 'id_proker', 'PR', 2);
-        $result = pg_query_params($conn, "INSERT INTO proker (id_proker, nama_proker, status_pelaksanaan, jenis_proker, id_divisi) VALUES ($1, $2, $3, $4, $5)", [
-            $new_id, trim($_POST['nama_proker']), $_POST['status_pelaksanaan'], $_POST['jenis_proker'], $_POST['id_divisi']
-        ]);
+    }  elseif ($target === 'proker') {
+    $new_id = generateNextId($conn, 'proker', 'id_proker', 'PR', 2);
+    $divisi_proker = ($_POST['jenis_proker'] === 'Mega') ? 'D001' : $_POST['id_divisi'];
+    // status_pelaksanaan otomatis di-set ke 'Belum'
+    $result = pg_query_params($conn, "INSERT INTO proker (id_proker, nama_proker, status_pelaksanaan, jenis_proker, id_divisi) VALUES ($1, $2, 'Belum', $3, $4)", [
+        $new_id, trim($_POST['nama_proker']), $_POST['jenis_proker'], $divisi_proker
+    ]);
     } elseif ($target === 'anggaran') {
         $new_id = generateNextId($conn, 'anggaran', 'id_anggaran', 'A', 3);
-        $result = pg_query_params($conn, "INSERT INTO anggaran (id_anggaran, sumber_dana, biaya_rencana, biaya_realisasi, id_proker) VALUES ($1, $2, $3, $4, $5)", [
-            $new_id, trim($_POST['sumber_dana']), $_POST['biaya_rencana'], $_POST['biaya_realisasi'], $_POST['id_proker']
+        // Biaya realisasi otomatis 0 saat baru ditambahkan
+        $result = pg_query_params($conn, "INSERT INTO anggaran (id_anggaran, sumber_dana, biaya_rencana, biaya_realisasi, id_proker) VALUES ($1, $2, $3, 0, $4)", [
+            $new_id, trim($_POST['sumber_dana']), $_POST['biaya_rencana'], $_POST['id_proker']
         ]);
     } elseif ($target === 'transaksi') {
         $new_id = generateNextId($conn, 'transaksi', 'id_transaksi', 'T', 3);
@@ -114,8 +136,9 @@ if (isset($_POST['submit'])) {
         ]);
     } elseif ($target === 'surat') {
         $new_id = trim($_POST['no_surat']);
-        $result = pg_query_params($conn, "INSERT INTO surat (no_surat, tanggal_dibuat, perihal, status_approval, jenis_surat, id_divisi) VALUES ($1, $2, $3, $4, $5, $6)", [
-            $new_id, $_POST['tanggal_dibuat'], trim($_POST['perihal']), $_POST['status_approval'], $_POST['jenis_surat'], $_POST['id_divisi']
+        // Status approval otomatis 'No' saat surat baru ditambahkan
+        $result = pg_query_params($conn, "INSERT INTO surat (no_surat, tanggal_dibuat, perihal, status_approval, jenis_surat, id_divisi) VALUES ($1, $2, $3, 'No', $4, $5)", [
+            $new_id, $_POST['tanggal_dibuat'], trim($_POST['perihal']), $_POST['jenis_surat'], $_POST['id_divisi']
         ]);
     }
 
@@ -488,12 +511,45 @@ $list_anggaran = getOptions($conn, "SELECT id_anggaran, sumber_dana FROM anggara
     <?php if ($tab === 'divisi'): ?>
         <div class="card">
             <h2>+ Tambah Data Divisi</h2>
-            <form class="form-grid" method="POST" action="?tab=divisi">
+            <?php
+            $existing_div_ids = array_map('trim', array_column($list_divisi, 'id_divisi'));
+            ?>
+            <form method="POST" class="form-grid">
                 <input type="hidden" name="table" value="divisi">
-                <input type="text" value="Auto: <?= generateNextId($conn, 'divisi', 'id_divisi', 'D', 3) ?>" readonly style="background:#e2e8f0; color:#475569; width:125px; font-weight:bold;">
-                <input type="text" name="nama_divisi" placeholder="Nama Divisi" maxlength="50" required>
-                <button class="btn btn-primary" type="submit" name="submit">Simpan</button>
+                
+                <select name="pilihan_divisi" id="pilihan_divisi" onchange="toggleDivisiBaru()" required>
+                    <option value="">-- Pilih Divisi --</option>
+                    <optgroup label="Divisi Baku HIMALKOM (ID Tetap)">
+                        <?php foreach ($MASTER_DIVISI as $kode => $nama): ?>
+                            <?php if (!in_array($kode, $existing_div_ids)): ?>
+                                <option value="<?= $kode ?>"><?= $kode ?> — <?= $nama ?></option>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </optgroup>
+                    <optgroup label="Lainnya">
+                        <option value="BARU">+ Tambah Divisi Baru (ID Otomatis)</option>
+                    </optgroup>
+                </select>
+
+                <input type="text" name="nama_divisi_baru" id="nama_divisi_baru" placeholder="Masukkan nama divisi baru..." style="display:none;">
+
+                <button type="submit" name="submit" class="btn-primary">Simpan Divisi</button>
             </form>
+
+            <script>
+            function toggleDivisiBaru() {
+                const pilihan = document.getElementById('pilihan_divisi').value;
+                const inputBaru = document.getElementById('nama_divisi_baru');
+                if (pilihan === 'BARU') {
+                    inputBaru.style.display = 'block';
+                    inputBaru.required = true;
+                } else {
+                    inputBaru.style.display = 'none';
+                    inputBaru.required = false;
+                    inputBaru.value = '';
+                }
+            }
+            </script>
         </div>
 
         <?php if ($edit_data): ?>
@@ -542,7 +598,7 @@ $list_anggaran = getOptions($conn, "SELECT id_anggaran, sumber_dana FROM anggara
                 <input type="hidden" name="table" value="pengurus">
                 <input type="text" value="Auto: <?= generateNextId($conn, 'pengurus', 'id_pengurus', 'P', 3) ?>" readonly style="background:#e2e8f0; color:#475569; width:125px; font-weight:bold;">
                 <input type="text" name="nama_pengurus" placeholder="Nama Pengurus" maxlength="100" required>
-                <input type="text" name="nim" placeholder="NIM (cth: G64190005)" maxlength="15" required>
+                <input type="text" name="nim" placeholder="NIM (cth: M0403251059)" maxlength="15" required>
                 <input type="text" name="jabatan" placeholder="Jabatan" maxlength="50" required>
                 <select name="id_divisi" required>
                     <option value="">-- Pilih Divisi --</option>
@@ -612,23 +668,36 @@ $list_anggaran = getOptions($conn, "SELECT id_anggaran, sumber_dana FROM anggara
                 <input type="hidden" name="table" value="proker">
                 <input type="text" value="Auto: <?= generateNextId($conn, 'proker', 'id_proker', 'PR', 2) ?>" readonly style="background:#e2e8f0; color:#475569; width:125px; font-weight:bold;">
                 <input type="text" name="nama_proker" placeholder="Nama Proker" maxlength="100" required>
-                <select name="status_pelaksanaan" required>
-                    <option value="Belum">Status: Belum</option>
-                    <option value="Sedang">Status: Sedang</option>
-                    <option value="Selesai">Status: Selesai</option>
-                </select>
-                <select name="jenis_proker" required>
+                <input type="text" value="Status Awal: Belum" readonly style="background:#e2e8f0; color:#475569; font-weight:bold;">
+
+                <select name="jenis_proker" id="jenis_proker_add" onchange="toggleDivisiMega()" required>
                     <option value="Divisi">Jenis: Divisi</option>
-                    <option value="Mega">Jenis: Mega</option>
+                    <option value="Mega">Jenis: Mega (Otomatis BPH)</option>
                 </select>
-                <select name="id_divisi" required>
+
+                <select name="id_divisi" id="divisi_proker_add" required>
                     <option value="">-- Pilih Divisi --</option>
                     <?php foreach ($list_divisi as $d): ?>
-                        <option value="<?= trim($d['id_divisi']) ?>"><?= trim($d['id_divisi']) ?> - <?= htmlspecialchars($d['nama_divisi']) ?></option>
+                        <option value="<?= trim($d['id_divisi']) ?>"><?= trim($d['id_divisi']) ?> — <?= htmlspecialchars($d['nama_divisi']) ?></option>
                     <?php endforeach; ?>
                 </select>
+
                 <button class="btn btn-primary" type="submit" name="submit">Simpan</button>
             </form>
+            <script>
+                function toggleDivisiMega() {
+                    const jenis = document.getElementById('jenis_proker_add').value;
+                    const divSelect = document.getElementById('divisi_proker_add');
+                    if (jenis === 'Mega') {
+                        divSelect.value = 'D001';
+                        divSelect.style.pointerEvents = 'none';
+                        divSelect.style.backgroundColor = '#e2e8f0';
+                    } else {
+                        divSelect.style.pointerEvents = 'auto';
+                        divSelect.style.backgroundColor = '';
+                    }
+                }
+            </script>
         </div>
 
         <?php if ($edit_data): ?>
@@ -698,7 +767,7 @@ $list_anggaran = getOptions($conn, "SELECT id_anggaran, sumber_dana FROM anggara
                 <input type="text" value="Auto: <?= generateNextId($conn, 'anggaran', 'id_anggaran', 'A', 3) ?>" readonly style="background:#e2e8f0; color:#475569; width:125px; font-weight:bold;">
                 <input type="text" name="sumber_dana" placeholder="Sumber Dana" maxlength="50" required>
                 <input type="number" step="0.01" min="0" name="biaya_rencana" placeholder="Biaya Rencana" required>
-                <input type="number" step="0.01" min="0" name="biaya_realisasi" placeholder="Biaya Realisasi" required>
+                <input type="text" value="Realisasi Awal: Rp 0" readonly style="background:#e2e8f0; color:#475569; font-weight:bold;">
                 <select name="id_proker" required>
                     <option value="">-- Pilih Proker --</option>
                     <?php foreach ($list_proker as $pr): ?>
@@ -916,10 +985,7 @@ $list_anggaran = getOptions($conn, "SELECT id_anggaran, sumber_dana FROM anggara
                 <input type="text" name="no_surat" placeholder="No Surat (cth: 026/HKOM/XI/2026)" maxlength="50" required>
                 <input type="date" name="tanggal_dibuat" required>
                 <input type="text" name="perihal" placeholder="Perihal Surat" maxlength="255" required>
-                <select name="status_approval" required>
-                    <option value="No">Approval: No</option>
-                    <option value="Acc">Approval: Acc</option>
-                </select>
+                <input type="text" value="Approval Awal: No" readonly style="background:#e2e8f0; color:#475569; font-weight:bold;">
                 <select name="jenis_surat" required>
                     <option value="Keluar">Jenis: Keluar</option>
                     <option value="Masuk">Jenis: Masuk</option>

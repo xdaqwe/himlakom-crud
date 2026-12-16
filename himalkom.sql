@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict c8G9FJaTPov6brbCoCiwagSeLzjJCWzMiti7bcWD6xgCTlsr2xCgA3r44Si7Xw0
+\restrict rN7FUwfEOVWFyiSgqWZfnaelo1xStqxPUgRBelFeNzOQimtGoCe0EIkK0Ze56hQ
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
@@ -31,7 +31,7 @@ CREATE TABLE public.anggaran (
     id_anggaran character(4) NOT NULL,
     sumber_dana character varying(50) NOT NULL,
     biaya_rencana numeric(12,2),
-    biaya_realisasi numeric(12,2),
+    biaya_realisasi numeric(12,2) DEFAULT 0,
     id_proker character(4),
     CONSTRAINT anggaran_biaya_realisasi_check CHECK ((biaya_realisasi >= (0)::numeric)),
     CONSTRAINT anggaran_biaya_rencana_check CHECK ((biaya_rencana >= (0)::numeric))
@@ -92,7 +92,7 @@ ALTER TABLE public.pengurus OWNER TO postgres;
 CREATE TABLE public.proker (
     id_proker character(4) NOT NULL,
     nama_proker character varying(100) NOT NULL,
-    status_pelaksanaan character varying(15) NOT NULL,
+    status_pelaksanaan character varying(15) DEFAULT 'Belum'::character varying NOT NULL,
     jenis_proker character varying(15),
     id_divisi character(4),
     CONSTRAINT proker_jenis_proker_check CHECK (((jenis_proker)::text = ANY ((ARRAY['Mega'::character varying, 'Divisi'::character varying])::text[]))),
@@ -110,7 +110,7 @@ CREATE TABLE public.surat (
     no_surat character varying(50) NOT NULL,
     tanggal_dibuat date,
     perihal character varying(255) NOT NULL,
-    status_approval character varying(5),
+    status_approval character varying(5) DEFAULT 'No'::character varying,
     jenis_surat character varying(10),
     id_divisi character(4),
     CONSTRAINT surat_jenis_surat_check CHECK (((jenis_surat)::text = ANY ((ARRAY['Keluar'::character varying, 'Masuk'::character varying])::text[]))),
@@ -144,6 +144,8 @@ COPY public.anggaran (id_anggaran, sumber_dana, biaya_rencana, biaya_realisasi, 
 A001	Merch	2000000.00	1300000.00	PR01
 A002	Sponsor	13000000.00	10000000.00	PR01
 A003	Danus	300000.00	250000.00	PR08
+A004	Sponsor	5000000.00	3000000.00	PR12
+A005	Sponsor (I-NIGHT)	3000000.00	3500000.00	PR13
 \.
 
 
@@ -154,6 +156,9 @@ A003	Danus	300000.00	250000.00	PR08
 COPY public.aset (id_aset, nama_aset, jumlah, status_aset, id_divisi) FROM stdin;
 AS01	Buku Kas	1	Sedia	D001
 AS02	Kamera	2	Sedia	D003
+AS03	Raket	5	Sedia	D008
+AS04	Speaker	2	Tidak Sedia	D005
+AS05	Kamera	1	Sedia	D005
 \.
 
 
@@ -162,11 +167,12 @@ AS02	Kamera	2	Sedia	D003
 --
 
 COPY public.divisi (id_divisi, nama_divisi) FROM stdin;
-D001	BPH
-D002	External
-D003	Creative
-D004	Riset and Teknologi
-D005	Badan Pengawas
+D001	Badan Pengurus Harian
+D002	Badan Pengawas
+D003	Kreatif
+D004	Internal
+D005	Eksternal
+D008	Talent dan Sport
 \.
 
 
@@ -177,7 +183,9 @@ D005	Badan Pengawas
 COPY public.pengurus (id_pengurus, nama_pengurus, nim, jabatan, id_divisi) FROM stdin;
 P001	Keming	M0403241012	Ketua	D001
 P002	Lana	M0403241013	Sekretaris Umum	D001
-P004	Faber	M0403241015	Anggota Divisi	D003
+P004	Faber	M0403241015	Anggota Divisi	D004
+P005	Arif	M0403251059	Anggota Divisi	D004
+P006	Faris	M0403251141	Managing Director	D003
 \.
 
 
@@ -186,9 +194,11 @@ P004	Faber	M0403241015	Anggota Divisi	D003
 --
 
 COPY public.proker (id_proker, nama_proker, status_pelaksanaan, jenis_proker, id_divisi) FROM stdin;
-PR01	IT Today	Sedang	Mega	D001
+PR12	CPSC 2026	Selesai	Mega	D001
 PR08	COPM & CODM	Sedang	Divisi	D003
-PR11	Syntax	Belum	Divisi	D003
+PR11	Syntax	Sedang	Divisi	D003
+PR13	I-NIGHT	Sedang	Mega	D001
+PR01	IT Today	Selesai	Mega	D001
 \.
 
 
@@ -197,9 +207,8 @@ PR11	Syntax	Belum	Divisi	D003
 --
 
 COPY public.surat (no_surat, tanggal_dibuat, perihal, status_approval, jenis_surat, id_divisi) FROM stdin;
-024/HKOM/V/2026	2026-04-18	Undangan Musyawarah	Acc	Keluar	D002
-140/012/Pem-Des/X/2026	2026-10-12	Penawaran Kerja Sama	Acc	Masuk	D002
-025/HKOM/V/2020	2020-02-01	Surat Pengantar Proposal	No	Keluar	D003
+026/HKOM/XI/2026	2026-12-08	Kerja Sama	Acc	Keluar	D005
+001/HKOM/XI/2026	2026-12-24	Surat Izin	No	Keluar	D002
 \.
 
 
@@ -211,6 +220,8 @@ COPY public.transaksi (id_transaksi, tanggal_transaksi, jml_transaksi, penerima,
 T001	2026-07-02	1300000.00	Dinda	Nim	A001
 T002	2026-08-26	10000000.00	Bara	Kem	A002
 T003	2026-08-08	250000.00	Juno	Ray	A003
+T004	2026-12-02	3000000.00	Alak	Ima	A004
+T005	2026-12-07	3500000.00	Fahri	Intel	A005
 \.
 
 
@@ -330,5 +341,5 @@ ALTER TABLE ONLY public.transaksi
 -- PostgreSQL database dump complete
 --
 
-\unrestrict c8G9FJaTPov6brbCoCiwagSeLzjJCWzMiti7bcWD6xgCTlsr2xCgA3r44Si7Xw0
+\unrestrict rN7FUwfEOVWFyiSgqWZfnaelo1xStqxPUgRBelFeNzOQimtGoCe0EIkK0Ze56hQ
 
