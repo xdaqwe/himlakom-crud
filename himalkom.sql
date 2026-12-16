@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict rN7FUwfEOVWFyiSgqWZfnaelo1xStqxPUgRBelFeNzOQimtGoCe0EIkK0Ze56hQ
+\restrict q3Wp0irlj55NR5jj4naNziT3rqYG0BdKdukBIqf8ydaQ8BU9UQ1Q9kqFZ7nui5F
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
@@ -209,6 +209,9 @@ PR01	IT Today	Selesai	Mega	D001
 COPY public.surat (no_surat, tanggal_dibuat, perihal, status_approval, jenis_surat, id_divisi) FROM stdin;
 026/HKOM/XI/2026	2026-12-08	Kerja Sama	Acc	Keluar	D005
 001/HKOM/XI/2026	2026-12-24	Surat Izin	No	Keluar	D002
+013/HKOM/XI/2026	2026-12-07	Undangan Rapat	No	Keluar	D002
+002/HKOM/XI/2026	2026-12-16	Undangan I-NIGHT	Acc	Keluar	D001
+009/HKOM/XI/2026	2026-12-11	Undangan Musyawarah Kerja	No	Keluar	D002
 \.
 
 
@@ -341,5 +344,5 @@ ALTER TABLE ONLY public.transaksi
 -- PostgreSQL database dump complete
 --
 
-\unrestrict rN7FUwfEOVWFyiSgqWZfnaelo1xStqxPUgRBelFeNzOQimtGoCe0EIkK0Ze56hQ
+\unrestrict q3Wp0irlj55NR5jj4naNziT3rqYG0BdKdukBIqf8ydaQ8BU9UQ1Q9kqFZ7nui5F
 
